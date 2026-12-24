@@ -1,0 +1,328 @@
+<!--
+THESIS: A vector-first launchpad and editor that makes the next useful AE action obvious, refusing a generic dashboard.
+OWN-WORLD: VectorForge's charcoal/slate surfaces, precise dividers, quiet violet focus, and compact AE-style controls.
+STORY: Choose a composition, work locally on vector paths, then explicitly send or inspect AE layers.
+FIRST VIEWPORT: Home opens with one clear New Composition action, preset strip, and recent-comp list; the editor keeps canvas central with tools left and inspector right.
+FORM: An existing vector workspace extended into a dockable CEP panel; the written brief and incumbent charcoal interface are the authority.
+-->
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="X-UA-Compatible" content="IE=edge">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>VectorForge AE</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <a class="brand" href="#" data-view="home" aria-label="VectorForge AE home">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 32 32"><path d="M7 8h5l4 12 4-12h5l-7 17h-5z"/><circle cx="24.5" cy="23.5" r="2"/></svg>
+        </span>
+        <span class="brand-name">VectorForge <span>AE</span></span>
+      </a>
+      <div class="topbar-divider" aria-hidden="true"></div>
+      <label class="sr-only" for="workspaceSwitch">Workspace</label>
+      <select id="workspaceSwitch" class="workspace-switch" aria-label="Workspace">
+        <option value="home">Home</option>
+        <option value="editor">Vector workspace</option>
+        <option value="learn">Learn</option>
+      </select>
+      <div class="topbar-spacer"></div>
+      <label class="searchbox" for="searchInput">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5"/><path d="m13 13 4 4"/></svg>
+        <input id="searchInput" type="search" placeholder="Search tools and guides" autocomplete="off">
+        <kbd>/</kbd>
+      </label>
+      <button id="goLearn" class="icon-button help-button" type="button" aria-label="Open help" title="Help and guides">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M7.9 7.5a2.2 2.2 0 1 1 3.8 1.5c-1 .9-1.7 1.2-1.7 2.5M10 14.5h.01"/></svg>
+      </button>
+    </header>
+
+    <main id="mainContent">
+      <section id="homeView" class="view home-view" aria-labelledby="homeTitle">
+        <div class="home-layout">
+          <div class="home-primary">
+            <div class="welcome-row">
+              <div>
+                <h1 id="homeTitle">Start with a composition.</h1>
+                <p class="welcome-copy">Set your frame, shape the artwork, and keep the handoff to After Effects in your control.</p>
+              </div>
+              <span class="ae-badge"><i></i><span id="homeHostState">Checking After Effects</span></span>
+            </div>
+
+            <div class="start-actions">
+              <button id="createCompositionBtn" class="start-action start-action-primary" type="button">
+                <span class="action-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span>
+                <span><strong>New composition</strong><small>Choose a format and start drawing</small></span>
+                <span class="action-arrow" aria-hidden="true">→</span>
+              </button>
+              <button id="openProjectBtn" class="start-action" type="button">
+                <span class="action-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3.5 7.5h6l2 2h9v9h-17z"/><path d="M3.5 7.5v-2h6l2 2"/></svg></span>
+                <span><strong>Open AE project</strong><small>Open a local .aep project</small></span>
+                <span class="action-arrow" aria-hidden="true">↗</span>
+              </button>
+              <button id="importMediaBtn" class="start-action" type="button">
+                <span class="action-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 15V4m0 0L8 8m4-4 4 4M5 14v5h14v-5"/></svg></span>
+                <span><strong>Import footage</strong><small>Add a file to the active AE project</small></span>
+                <span class="action-arrow" aria-hidden="true">↗</span>
+              </button>
+            </div>
+
+            <section class="preset-section" aria-labelledby="presetTitle">
+              <div class="section-heading">
+                <div><h2 id="presetTitle">Quick composition</h2><p>Common frames · 30 fps</p></div>
+                <button id="customCompToggle" class="text-button" type="button" aria-expanded="false">Custom settings <span aria-hidden="true">⌄</span></button>
+              </div>
+              <div id="presets" class="preset-strip">
+                <button class="preset-tile preset-featured" type="button" data-preset="square" aria-label="Create a 1080 by 1080 square composition">
+                  <span class="preset-preview preview-square" aria-hidden="true"><i></i></span>
+                  <span class="preset-copy"><strong>Square</strong><small>1080 × 1080</small></span>
+                  <span class="preset-ratio">1:1</span>
+                </button>
+                <button class="preset-tile" type="button" data-preset="landscape" aria-label="Create a 1920 by 1080 landscape composition">
+                  <span class="preset-preview preview-landscape" aria-hidden="true"><i></i></span>
+                  <span class="preset-copy"><strong>Landscape</strong><small>1920 × 1080</small></span>
+                  <span class="preset-ratio">16:9</span>
+                </button>
+                <button class="preset-tile" type="button" data-preset="portrait" aria-label="Create a 1080 by 1920 portrait composition">
+                  <span class="preset-preview preview-portrait" aria-hidden="true"><i></i></span>
+                  <span class="preset-copy"><strong>Portrait</strong><small>1080 × 1920</small></span>
+                  <span class="preset-ratio">9:16</span>
+                </button>
+                <button class="preset-tile" type="button" data-preset="uhd" aria-label="Create a 3840 by 2160 UHD composition">
+                  <span class="preset-preview preview-uhd" aria-hidden="true"><i></i></span>
+                  <span class="preset-copy"><strong>UHD</strong><small>3840 × 2160</small></span>
+                  <span class="preset-ratio">16:9</span>
+                </button>
+              </div>
+              <form id="customCompForm" class="custom-comp-form" hidden>
+                <label class="field-name">Composition name<input id="compNameInput" type="text" maxlength="64" value="VectorForge Comp" required></label>
+                <label class="field-width">Width<input id="compWidthInput" type="number" min="16" max="30000" step="1" value="1080" required></label>
+                <label class="field-height">Height<input id="compHeightInput" type="number" min="16" max="30000" step="1" value="1080" required></label>
+                <label class="field-fps">Frame rate<input id="compFpsInput" type="number" min="1" max="120" step="0.001" value="30" required></label>
+                <label class="field-duration">Duration (sec)<input id="compDurationInput" type="number" min="0.1" max="10800" step="0.1" value="10" required></label>
+                <div class="form-actions"><button id="cancelCompForm" class="button-secondary" type="button">Cancel</button><button id="createCompSubmit" class="button-primary" type="submit">Create composition</button></div>
+              </form>
+            </section>
+
+            <section class="recent-section" aria-labelledby="recentTitle">
+              <div class="section-heading">
+                <div><h2 id="recentTitle">Recent compositions</h2><p>Compositions you've opened in this panel</p></div>
+                <button id="refreshHome" class="text-button" type="button">Refresh <span aria-hidden="true">↻</span></button>
+              </div>
+              <div id="recentItems" class="recent-list"><p class="empty-note">No recent compositions yet. Open a project or create a composition to get started.</p></div>
+            </section>
+          </div>
+
+          <aside class="home-aside" aria-label="Getting started">
+            <div class="guide-heading">
+              <span class="guide-symbol" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v17H6.5A2.5 2.5 0 0 1 4 17.5z"/><path d="M4 17.5A2.5 2.5 0 0 1 6.5 15H20M8 7h8M8 10h6"/></svg></span>
+              <div><h2>Learn the workflow</h2><p>Short guides for your first pass</p></div>
+            </div>
+            <button class="guide-link" type="button" data-guide="canvas"><span><strong>Draw on the canvas</strong><small>Shape tools, paths, and snapping</small></span><b aria-hidden="true">→</b></button>
+            <button class="guide-link" type="button" data-guide="sync"><span><strong>Send vectors to AE</strong><small>Sync modes and known limits</small></span><b aria-hidden="true">→</b></button>
+            <button class="guide-link" type="button" data-guide="layers"><span><strong>Work with layers</strong><small>Selection, properties, and hierarchy</small></span><b aria-hidden="true">→</b></button>
+            <div class="aside-rule"></div>
+            <div class="aside-tip"><span class="tip-dot"></span><p><strong>Edits stay here until you sync.</strong><br>Your canvas work is separate from the active AE comp until you choose to send it.</p></div>
+            <button class="text-button learn-all" type="button" data-view="learn">Browse all guides <span aria-hidden="true">→</span></button>
+          </aside>
+        </div>
+      </section>
+
+      <section id="editorView" class="view editor-view" aria-label="Vector workspace" hidden>
+        <nav class="tool-rail" aria-label="Vector tools">
+          <div class="rail-section">
+            <h2>Select</h2>
+            <button class="rail-tool active" type="button" data-tool="select" title="Selection (V)" aria-label="Selection tool" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="m5 3 13 11-6 .8-3.5 5.2z"/></svg><span>Select</span><kbd>V</kbd></button>
+            <button class="rail-tool" type="button" data-tool="node" title="Direct selection (A)" aria-label="Direct selection tool" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="m12 3 8 9-8 9-8-9z"/><circle cx="12" cy="12" r="2"/></svg><span>Direct</span><kbd>A</kbd></button>
+          </div>
+          <div class="rail-section">
+            <h2>Draw</h2>
+            <button class="rail-tool" type="button" data-tool="pen" title="Pen (P)" aria-label="Pen tool" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="m5 19 3.3-7.8L17 4l3 3-7.2 8.7z"/><path d="m8.3 11.2 4.5 4.5"/></svg><span>Pen</span><kbd>P</kbd></button>
+            <button class="rail-tool" type="button" data-tool="rect" title="Rectangle (M)" aria-label="Rectangle tool" aria-pressed="false"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="1"/></svg><span>Rectangle</span><kbd>M</kbd></button>
+            <button class="rail-tool" type="button" data-tool="ellipse" title="Ellipse (L)" aria-label="Ellipse tool" aria-pressed="false"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="12" rx="8" ry="6.5"/></svg><span>Ellipse</span><kbd>L</kbd></button>
+            <button class="rail-tool" type="button" data-tool="polygon" title="Star / polygon" aria-label="Star and polygon tool" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="m12 3 2.4 5.8 6.3.5-4.8 4.1 1.5 6.1-5.4-3.3-5.4 3.3 1.5-6.1-4.8-4.1 6.3-.5z"/></svg><span>Star</span></button>
+          </div>
+          <div class="rail-section">
+            <h2>Modify</h2>
+            <button class="rail-tool" type="button" data-tool="rotate" title="Rotate (R)" aria-label="Rotate tool" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M19 8V4l-2 2a8 8 0 1 0 2.2 8"/><path d="M19 4h-4"/></svg><span>Rotate</span><kbd>R</kbd></button>
+            <button id="shapeBuilder" class="rail-tool" type="button" title="Shape Builder prototype" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M4 5h9v9H4zM11 10h9v9h-9z"/></svg><span>Builder</span></button>
+          </div>
+          <div class="rail-section">
+            <h2>Type</h2>
+            <button id="textTool" class="rail-tool" type="button" title="Create an After Effects text layer" aria-label="Text layer"><svg viewBox="0 0 24 24"><path d="M4 5h16M12 5v14M8 19h8"/></svg><span>Text layer</span><kbd>T</kbd></button>
+          </div>
+          <div class="rail-section rail-inspect">
+            <h2>Inspect</h2>
+            <button id="inspectTool" class="rail-tool" type="button" data-tool="inspect" title="Inspect selection" aria-label="Inspect selection" aria-pressed="false"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5M8 10.5h5M10.5 8v5"/></svg><span>Inspect</span></button>
+          </div>
+          <div class="rail-fill-stroke" aria-label="Fill and stroke">
+            <label for="fill">Fill</label><input id="fill" type="color" value="#7668f5" aria-label="Fill color">
+            <label for="stroke">Stroke</label><input id="stroke" type="color" value="#20202a" aria-label="Stroke color">
+            <button id="addSwatch" class="add-swatch" type="button" title="Save fill as a swatch">+ Save</button>
+          </div>
+        </nav>
+
+        <section class="canvas-column" aria-label="Vector canvas">
+          <div class="canvas-toolbar">
+            <div class="comp-summary">
+              <span class="comp-indicator" aria-hidden="true"></span>
+              <div><strong id="compName">No active composition</strong><small id="docSize">1080 × 1080 · 30 fps</small></div>
+              <button id="refreshComp" class="icon-button small-icon" type="button" title="Refresh composition info" aria-label="Refresh composition info"><svg viewBox="0 0 20 20"><path d="M16 8a6 6 0 0 0-10-3L4 7m0-4v4h4M4 12a6 6 0 0 0 10 3l2-2m0 4v-4h-4"/></svg></button>
+            </div>
+            <div class="canvas-actions">
+              <button id="undo" class="icon-button small-icon" type="button" title="Undo (Ctrl/Cmd+Z)" aria-label="Undo"><svg viewBox="0 0 20 20"><path d="M7 6 3.5 9.5 7 13"/><path d="M4 9.5h7a5 5 0 0 1 0 10"/></svg></button>
+              <button id="redo" class="icon-button small-icon" type="button" title="Redo (Ctrl/Cmd+Shift+Z)" aria-label="Redo"><svg viewBox="0 0 20 20"><path d="m13 6 3.5 3.5L13 13"/><path d="M16 9.5H9a5 5 0 0 0 0 10"/></svg></button>
+              <span class="toolbar-separator" aria-hidden="true"></span>
+              <button id="fit" class="button-quiet" type="button" title="Fit artboard">Fit</button>
+              <label class="snap-toggle"><input id="snap" type="checkbox" checked><span class="toggle-track"></span><span>Snap</span></label>
+            </div>
+          </div>
+
+          <div class="canvas-workspace">
+            <div class="ruler-top"><span>0</span><span id="rulerCenter">540</span><span id="rulerEnd">1080 px</span></div>
+            <div class="stage" id="stage">
+              <div class="ruler-left"><span>0</span><span id="rulerYCenter">540</span><span id="rulerYEnd">1080</span></div>
+              <svg id="artboard" viewBox="0 0 1080 1080" xmlns="http://www.w3.org/2000/svg" aria-label="Vector artboard" role="application">
+                <defs><pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M20 0H0V20" fill="none" stroke="#dedee5" stroke-width=".65"/></pattern></defs>
+                <rect id="paper" width="1080" height="1080" fill="#ffffff"/>
+                <rect id="gridOverlay" width="1080" height="1080" fill="url(#grid)" pointer-events="none"/>
+                <g id="art"></g><g id="overlay"></g>
+              </svg>
+            </div>
+            <div class="statusline"><span id="hint" role="status">Choose a tool, then draw on the artboard. Space-drag pans; Ctrl/Cmd+wheel zooms.</span><span id="zoomLabel">100%</span></div>
+          </div>
+        </section>
+
+        <aside class="inspector" aria-label="Inspector">
+          <div class="inspector-header"><h1>Inspector</h1><span id="selectionCount">0 selected</span></div>
+          <div class="inspector-tabs" role="tablist" aria-label="Inspector panels">
+            <button id="tabProperties" class="inspector-tab selected" type="button" role="tab" aria-selected="true" aria-controls="propertiesPanel" data-inspector="properties">Properties</button>
+            <button id="tabLayers" class="inspector-tab" type="button" role="tab" aria-selected="false" aria-controls="layersPanel" data-inspector="layers">Layers</button>
+            <button id="tabLibraries" class="inspector-tab" type="button" role="tab" aria-selected="false" aria-controls="librariesPanel" data-inspector="libraries">Libraries</button>
+          </div>
+          <div class="inspector-content">
+            <section id="propertiesPanel" class="inspector-panel" role="tabpanel" aria-labelledby="tabProperties">
+              <div class="selection-summary"><span class="selection-glyph" aria-hidden="true">◇</span><div><strong id="selectedName">No selection</strong><small id="selectedType">Select an artwork item to inspect it</small></div></div>
+              <div class="panel-divider"></div>
+              <section class="inspector-section">
+                <h2>Appearance</h2>
+                <div class="control-grid">
+                  <label>Stroke width<input id="strokeWidth" type="number" min="0" max="500" step="0.5" value="2"></label>
+                  <label>Opacity<input id="opacity" type="number" min="0" max="100" step="1" value="100"></label>
+                  <label>Corner radius<input id="radius" type="number" min="0" step="1" value="0"></label>
+                  <label>Rotation<input id="rotation" type="number" step="1" value="0"></label>
+                </div>
+                <label class="select-label">Fill type<select id="fillType"><option value="solid">Solid color</option><option value="linear">Linear gradient</option><option value="radial">Radial gradient</option></select></label>
+                <div class="color-row"><label for="gradientEnd">Gradient end</label><input id="gradientEnd" type="color" value="#ff9f43"></div>
+              </section>
+              <div class="panel-divider"></div>
+              <section class="inspector-section">
+                <h2>Quick actions</h2>
+                <div class="quick-actions">
+                  <button id="centerLayers" class="button-secondary" type="button" title="Set position anchors of selected, unparented 2D layers to the comp center">Center anchors</button>
+                  <button id="duplicateLayer" class="button-secondary" type="button">Duplicate</button>
+                </div>
+                <button id="addAeShape" class="button-secondary full-button" type="button">＋ Add AE rectangle layer</button>
+                <div class="ae-transform-form">
+                  <h3>AE transform</h3>
+                  <div class="control-grid transform-grid">
+                    <label>Position X<input id="layerPositionX" type="number" step="1" placeholder="—"></label>
+                    <label>Position Y<input id="layerPositionY" type="number" step="1" placeholder="—"></label>
+                    <label>Scale X %<input id="layerScaleX" type="number" step="1" placeholder="—"></label>
+                    <label>Scale Y %<input id="layerScaleY" type="number" step="1" placeholder="—"></label>
+                    <label>Rotation °<input id="layerRotation" type="number" step="1" placeholder="—"></label>
+                    <label>Opacity %<input id="layerOpacity" type="number" min="0" max="100" step="1" placeholder="—"></label>
+                  </div>
+                  <button id="applyAeTransform" class="button-secondary full-button" type="button">Apply to selected AE layer</button>
+                  <p class="transform-note">Static, unparented 2D layers only. Animated or expression-driven values are left unchanged.</p>
+                </div>
+                <div class="text-layer-form">
+                  <label for="textContent">Text layer</label>
+                  <input id="textContent" type="text" maxlength="500" placeholder="Type a short label">
+                  <div class="text-row"><label for="textSize">Size</label><input id="textSize" type="number" min="1" max="1296" value="72"><button id="addTextLayer" class="button-secondary" type="button">Add text</button></div>
+                </div>
+              </section>
+              <details class="advanced-section">
+                <summary>Path operations <span>Prototype</span></summary>
+                <p>These controls preserve source paths; exact Boolean clipping is not implemented.</p>
+                <div class="pathfinder-grid"><button type="button" data-op="unite">Unite</button><button type="button" data-op="subtract">Subtract</button><button type="button" data-op="intersect">Intersect</button><button type="button" data-op="exclude">Exclude</button><button type="button" data-op="divide">Divide</button><button type="button" data-op="trim">Trim</button><button type="button" data-op="outline">Outline</button><button type="button" data-op="merge">Group</button></div>
+                <button id="groupSelected" class="button-secondary full-button" data-action="groupSelected" type="button">Group selected paths</button>
+              </details>
+              <section class="sync-section">
+                <h2>After Effects</h2>
+                <label class="select-label">Sync mode<select id="syncMode"><option value="create">Create new shape layers (safe)</option><option value="update">Update linked layer (unavailable)</option></select></label>
+                <label class="checkline"><input id="flatten" type="checkbox"> Flatten artwork to one layer</label>
+                <label class="checkline"><input id="preserveHierarchy" type="checkbox" checked> Preserve hierarchy / parenting</label>
+                <button id="importAE" class="button-secondary full-button" type="button">Import selected AE shape paths</button>
+                <button id="importVectorCraft" class="button-secondary full-button" type="button">Import SVG / VectorCraft file</button>
+                <input id="vectorCraftFile" type="file" accept=".vectorcraft,.svg,application/json,image/svg+xml" hidden>
+                <button id="sendAE" class="button-primary full-button" type="button">Sync vectors to active comp</button>
+                <div id="syncStatus" class="sync-status" role="status">Canvas edits stay local until you sync.</div>
+              </section>
+            </section>
+
+            <section id="layersPanel" class="inspector-panel" role="tabpanel" aria-labelledby="tabLayers" hidden>
+              <div class="inspector-section">
+                <div class="section-heading compact-heading"><div><h2>Canvas artwork</h2><p>Local paths in this workspace</p></div><button id="groupSelectedLayers" class="text-button" data-action="groupSelected" type="button">Group selected</button></div>
+                <div id="layers" class="layers"><div class="empty-note">No artwork yet.</div></div>
+              </div>
+              <div class="panel-divider"></div>
+              <div class="inspector-section">
+                <div class="section-heading compact-heading"><div><h2>Active comp layers</h2><p>Read from After Effects</p></div><button id="refreshLayers" class="icon-button small-icon" type="button" aria-label="Refresh layer list" title="Refresh layer list">↻</button></div>
+                <div id="aeLayers" class="layers"><div class="empty-note">No active composition.</div></div>
+              </div>
+              <div class="layer-actions">
+                <button id="renameLayer" class="button-secondary" type="button">Rename</button>
+                <button id="toggleLayer" class="button-secondary" type="button">Hide / show</button>
+                <button id="lockLayer" class="button-secondary" type="button">Lock / unlock</button>
+                <button id="deleteLayer" class="button-secondary danger-button" type="button">Delete</button>
+              </div>
+            </section>
+
+            <section id="librariesPanel" class="inspector-panel" role="tabpanel" aria-labelledby="tabLibraries" hidden>
+              <div class="inspector-section">
+                <h2>Color library</h2>
+                <p class="panel-description">Saved locally in this panel. Click a swatch to apply it; right-click to remove.</p>
+                <div id="swatches" class="swatches" aria-label="Saved color swatches"></div>
+                <div class="swatch-actions"><button id="exportSwatches" class="button-secondary" type="button">Export JSON</button><button id="importSwatches" class="button-secondary" type="button">Import JSON</button><input id="swatchFile" type="file" accept=".json,application/json" hidden></div>
+              </div>
+              <div class="panel-divider"></div>
+              <div class="inspector-section">
+                <h2>Working with libraries</h2>
+                <p class="panel-description">This starter keeps color swatches in local storage. Shared AE Libraries and cloud assets are not connected.</p>
+              </div>
+            </section>
+          </div>
+        </aside>
+      </section>
+
+      <section id="learnView" class="view learn-view" aria-labelledby="learnTitle" hidden>
+        <div class="learn-header">
+          <button class="text-button back-home" type="button" data-view="home">← Home</button>
+          <h1 id="learnTitle">Learn VectorForge AE</h1>
+          <p>Short, practical guides for the parts of this starter that are ready to use.</p>
+        </div>
+        <div class="learn-guides">
+          <article id="guide-canvas" class="learn-guide"><span class="guide-index">01</span><div><h2>Draw on the canvas</h2><p>Choose Select, Direct, Pen, Rectangle, Ellipse, or Star from the left rail. Use the Properties panel to adjust fill, stroke, opacity, and rotation. Hold Space and drag to pan; use Ctrl/Cmd + wheel to zoom.</p></div></article>
+          <article id="guide-sync" class="learn-guide"><span class="guide-index">02</span><div><h2>Send vectors to After Effects</h2><p>Choose Create new shape layers for a safe, repeatable sync. Import reads supported paths from selected AE shape layers; imported appearance and nested transforms are not fully evaluated. Gradients use a documented solid fallback on export.</p></div></article>
+          <article id="guide-layers" class="learn-guide"><span class="guide-index">03</span><div><h2>Work with layers</h2><p>The Layers tab separates local canvas paths from active-composition layers. Rename, duplicate, visibility, lock, and delete actions affect AE only after an explicit click and are undoable in After Effects.</p></div></article>
+          <article class="learn-guide"><span class="guide-index">04</span><div><h2>Keep your project safe</h2><p>Vector edits stay in the panel until you sync. Use After Effects Undo for host changes. Unsupported shape operations preserve their source paths rather than pretending to perform exact curve clipping.</p></div></article>
+        </div>
+      </section>
+    </main>
+
+    <footer class="statusbar">
+      <div class="status-primary"><span id="hostDot" class="status-dot"></span><span id="hostState">Checking After Effects</span><span class="status-divider"></span><span id="statusMessage">Ready</span></div>
+      <div class="status-details"><span id="selectionSummary">No selection</span><span class="status-divider"></span><span id="snapStatus">Snap on · 20 px</span><span class="status-divider"></span><span>CEP</span></div>
+    </footer>
+  </div>
+  <script src="../CSInterface.js"></script>
+  <script src="geometry.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
