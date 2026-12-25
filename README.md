@@ -119,3 +119,4 @@ The local `dist\` folder is ignored by source control. Keep certificates, privat
 - ExtendScript is an older JS runtime with slow property-tree traversal and version-specific matchNames. Use `var`/ES3-compatible host code; avoid APIs requiring modern browser JavaScript in JSX.
 - Large point counts, many effects, complex expressions, 3D layers, masks, animated paths, text, and shape-layer operators need warning/unsupported metadata and an opt-in bake/flatten decision. Never claim these were preserved when only geometry was transferred.
 - Gradient stop fidelity, compound-path holes/winding, and variable-width outlines need geometry and AE-version tests; a solid/outline fallback should be explicit and deterministic.
+# VECTOR-FORGE
