@@ -25,13 +25,43 @@ function createEnvironment(options) {
         setValue(next) { this.value = next; }
       };
     }
+    const shapes = [];
     const vectorContent = {
-      addProperty() {
-        return { property() { return { setValue() {} }; } };
+      numProperties: 0,
+      items: [],
+      property(index) { return this.items[index - 1] || null; },
+      addProperty(matchName) {
+        const prop = {
+          matchName,
+          value: null,
+          property() {
+            return {
+              setValue(next) {
+                prop.value = next;
+                if (matchName === "ADBE Vector Shape - Group") shapes.push(next);
+              }
+            };
+          }
+        };
+        this.items.push(prop);
+        this.numProperties = this.items.length;
+        return prop;
       }
     };
-    const vectorGroup = { property() { return vectorContent; } };
-    const rootVectors = { addProperty() { return vectorGroup; } };
+    const vectorGroup = {
+      matchName: "ADBE Vector Group",
+      property(matchName) { return matchName === "ADBE Vectors Group" ? vectorContent : null; }
+    };
+    const rootVectors = {
+      numProperties: 0,
+      items: [],
+      property(index) { return this.items[index - 1] || null; },
+      addProperty() {
+        this.items.push(vectorGroup);
+        this.numProperties = this.items.length;
+        return vectorGroup;
+      }
+    };
     const transformProperties = {
       "ADBE Position": staticProperty([0, 0]),
       "ADBE Scale": staticProperty([100, 100]),
@@ -56,6 +86,7 @@ function createEnvironment(options) {
       locked: false,
       selected: false,
       parent: null,
+      _shapes: shapes,
       property(matchName) {
         if (matchName === "ADBE Root Vectors Group") return rootVectors;
         if (matchName === "ADBE Transform Group") return transform;
@@ -127,7 +158,6 @@ function createEnvironment(options) {
     },
     CompItem,
     Shape: function Shape() {},
-    JSON,
     Number,
     Math,
     Object,
@@ -135,6 +165,11 @@ function createEnvironment(options) {
     parseInt,
     isFinite
   };
+  if (options && options.omitJSON) {
+    context.JSON = undefined;
+  } else {
+    context.JSON = JSON;
+  }
   vm.createContext(context);
   vm.runInContext(hostSource, context);
   return { context, stats };
@@ -242,4 +277,131 @@ test("AE transform updates are undoable and reject invalid opacity", () => {
   assert.match(invalid.error, /Opacity must be/);
   assert.equal(env.stats.began, 2);
   assert.equal(env.stats.ended, 2);
+});
+
+test("ES3 JSON polyfill supports comp and layer actions when global JSON is absent", () => {
+  const env = createEnvironment({ omitJSON: true });
+  assert.equal(typeof env.context.JSON, "object");
+  assert.equal(typeof env.context.JSON.parse, "function");
+  assert.equal(typeof env.context.JSON.stringify, "function");
+  assert.notEqual(env.context.JSON, JSON);
+
+  const compInfo = JSON.parse(env.context.VF_getCompInfo());
+  assert.equal(compInfo.name, "Test Comp");
+  assert.equal(compInfo.width, 1920);
+  assert.equal(compInfo.height, 1080);
+
+  const createdComp = JSON.parse(env.context.VF_createComp(JSON.stringify({
+    name: "ES3 \"Comp\"\nTest", width: 1280, height: 720, frameRate: 24, duration: 5
+  })));
+  assert.equal(createdComp.success, true);
+  assert.equal(createdComp.comp.name, "ES3 \"Comp\"\nTest");
+
+  const createdShape = JSON.parse(env.context.VF_createShapeLayer(JSON.stringify({
+    kind: "rectangle", width: 200, height: 100, fill: "#ff8800", name: "ES3 Rect"
+  })));
+  assert.equal(createdShape.success, true);
+  assert.equal(createdShape.layer.name, "ES3 Rect");
+
+  const listed = JSON.parse(env.context.VF_listLayers());
+  assert.equal(listed.layers.length, 1);
+  assert.equal(listed.layers[0].name, "ES3 Rect");
+  assert.deepEqual(listed.layers[0].transform.position, [640, 360]);
+
+  // Verify undefined omission in objects and null conversion in arrays / non-finite numbers
+  assert.equal(env.context.JSON.stringify({ a: 1, b: undefined, c: [1, undefined, NaN, Infinity, null, true, false] }),
+    '{"a":1,"c":[1,null,null,null,null,true,false]}');
+  assert.deepEqual(JSON.parse(JSON.stringify(env.context.JSON.parse('{"unicode":"\\u0041\\u00e9","escaped":"a\\nb\\t\\\\\\""}'))),
+    { unicode: "A\u00e9", escaped: "a\nb\t\\\"" });
+});
+
+test("VF_collectPaths imports a moved layer's shape vertices at y-down canvas coordinates", () => {
+  const env = createEnvironment();
+  const comp = env.context.app.project.activeItem;
+  const shape = {
+    vertices: [[-50, -40], [50, -40], [50, 40]],
+    inTangents: [[0, -10], [5, 0], [0, 10]],
+    outTangents: [[0, 10], [-5, 0], [0, -10]],
+    closed: true
+  };
+  const position = { value: [300, 200] };
+  const shapeGroup = {
+    matchName: "ADBE Vector Shape - Group",
+    property(name) { return name === "ADBE Vector Shape" ? { value: shape } : null; }
+  };
+  const vectorsGroup = {
+    matchName: "ADBE Vectors Group",
+    numProperties: 1,
+    property(i) { return i === 1 ? shapeGroup : null; }
+  };
+  const rootGroup = {
+    numProperties: 1,
+    property(i) { return i === 1 ? vectorsGroup : null; }
+  };
+  const layer = {
+    index: 1,
+    name: "Moved Shape",
+    property(name) {
+      if (name === "ADBE Root Vectors Group") return rootGroup;
+      if (name === "ADBE Transform Group") {
+        return { property(p) { return p === "ADBE Position" ? position : null; } };
+      }
+      return null;
+    }
+  };
+  comp.selectedLayers = [layer];
+
+  const result = JSON.parse(env.context.VF_importSelected());
+  assert.equal(result.items.length, 1);
+  assert.deepEqual(result.items[0].points, [
+    { x: 250, y: 160, inX: 0, inY: -10, outX: 0, outY: 10 },
+    { x: 350, y: 160, inX: 5, inY: 0, outX: -5, outY: 0 },
+    { x: 350, y: 240, inX: 0, inY: 10, outX: 0, outY: -10 }
+  ]);
+});
+
+test("VF_addItemsToLayer exports top-left canvas points to negative-Y AE shape vertices", () => {
+  const env = createEnvironment();
+  const comp = env.context.app.project.activeItem; // 1920x1080
+  const layer = comp.layers.addShape();
+  env.context.VF_addItemsToLayer(layer, [{
+    id: "top-left",
+    name: "Top Left Box",
+    closed: true,
+    fill: "#6c63ff",
+    stroke: "none",
+    strokeWidth: 0,
+    opacity: 1,
+    rotation: 0,
+    points: [
+      { x: 100, y: 80, inX: 0, inY: 0, outX: 10, outY: 20 },
+      { x: 200, y: 80, inX: -10, inY: -20, outX: 0, outY: 0 },
+      { x: 200, y: 180, inX: 0, inY: 0, outX: 0, outY: 0 }
+    ]
+  }], comp, {}, []);
+
+  assert.equal(layer._shapes.length, 1);
+  const shape = layer._shapes[0];
+  assert.deepEqual(JSON.parse(JSON.stringify(shape.vertices)), [
+    [100 - 960, 80 - 540],
+    [200 - 960, 80 - 540],
+    [200 - 960, 180 - 540]
+  ]);
+  assert.deepEqual(JSON.parse(JSON.stringify(shape.outTangents[0])), [10, 20]);
+  assert.deepEqual(JSON.parse(JSON.stringify(shape.inTangents[1])), [-10, -20]);
+});
+
+test("VF_alignSelected rejects expression-driven position properties", () => {
+  const env = createEnvironment();
+  const comp = env.context.app.project.activeItem;
+  const layer = comp.layers.addShape();
+  layer.name = "Expr Layer";
+  const pos = layer.property("ADBE Transform Group").property("ADBE Position");
+  pos.expressionEnabled = true;
+  comp.selectedLayers = [layer];
+
+  const response = JSON.parse(env.context.VF_alignSelected(JSON.stringify({ alignment: "center" })));
+  assert.match(response.error, /expression-driven/);
+  assert.equal(env.stats.began, 0);
+  assert.equal(env.stats.ended, 0);
 });

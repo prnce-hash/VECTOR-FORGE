@@ -91,6 +91,7 @@
   }
   function renderGradients() {
     let defs = svg.querySelector('defs');
+    defs.querySelectorAll('linearGradient, radialGradient').forEach(el => el.remove());
     state.items.filter(i => i.fillType !== 'solid').forEach(item => {
       const g = svgEl(item.fillType === 'radial' ? 'radialGradient' : 'linearGradient',
         item.fillType === 'radial'
@@ -555,14 +556,23 @@
     const payload = JSON.stringify({ width: state.width, height: state.height, mode: $('syncMode').value,
       flatten: $('flatten').checked, preserveHierarchy: $('preserveHierarchy').checked, items: state.items });
     $('sendAE').disabled = true; $('syncStatus').textContent = 'Sending vector data to After Effects…';
-    cs.evalScript(`VF_sync(${JSON.stringify(payload)})`, result => {
+    try {
+      cs.evalScript(`VF_sync(${JSON.stringify(payload)})`, result => {
+        $('sendAE').disabled = false;
+        const invalidResponse = !result || result === 'EvalScript error.';
+        const message = invalidResponse ? (result || 'After Effects returned no response.') : result;
+        $('syncStatus').textContent = message;
+        const failed = invalidResponse || /error|select an active|no vector artwork|not enabled/i.test(message);
+        $('syncStatus').classList.toggle('error', failed);
+        $('syncStatus').classList.toggle('success', !failed);
+        if (!failed) refreshLayers();
+      });
+    } catch (error) {
       $('sendAE').disabled = false;
-      $('syncStatus').textContent = result || 'After Effects returned no sync result.';
-      const failed = /error|select an active|no vector artwork|not enabled/i.test($('syncStatus').textContent);
-      $('syncStatus').classList.toggle('error', failed);
-      $('syncStatus').classList.toggle('success', !failed);
-      if (!failed) refreshLayers();
-    });
+      $('syncStatus').textContent = `Could not call After Effects: ${error.message}`;
+      $('syncStatus').classList.add('error');
+      $('syncStatus').classList.remove('success');
+    }
   }
   function importAE() {
     $('importAE').disabled = true;
@@ -919,7 +929,9 @@
       state.width=parts[2]||state.width; state.height=parts[3]||state.height;
     }
     const items=[];
+    let skippedPaths=0;
     doc.querySelectorAll('polygon,polyline,path,rect,ellipse,circle').forEach((shape,index)=>{
+      if (shape.tagName==='path') { skippedPaths++; return; }
       let points=[];
       if (shape.tagName==='polygon'||shape.tagName==='polyline') {
         const coords=(shape.getAttribute('points')||'').trim().split(/[\s,]+/).map(Number);
@@ -943,16 +955,20 @@
           color:stop.getAttribute('stop-color')||'#6c63ff'
         }));
       }
+      const rawOpacity=shape.getAttribute('opacity');
+      const parsedOpacity=rawOpacity!==null&&rawOpacity.trim()!==''?Number(rawOpacity):NaN;
+      const opacity=Number.isFinite(parsedOpacity)?parsedOpacity:1;
       items.push({id:`svg-import-${index}-${Date.now()}`,name:shape.getAttribute('data-name')||shape.getAttribute('id')||`SVG Shape ${index+1}`,
         kind:'path',points,closed:shape.tagName!=='polyline',fill:gradientStops[0]?gradientStops[0].color:fill,
         stroke:shape.getAttribute('stroke')||'none',strokeWidth:Number(shape.getAttribute('stroke-width'))||0,
-        opacity:Number(shape.getAttribute('opacity'))||1,fillType:gradientStops.length?'linear':'solid',
+        opacity,fillType:gradientStops.length?'linear':'solid',
         gradientEnd:gradientStops.length?gradientStops[gradientStops.length-1].color:fill,gradientStops,rotation:0,parent:null,group:null});
     });
-    if (!items.length) throw new Error('No supported SVG shapes found.');
+    const skippedNote=skippedPaths>0?` Skipped ${skippedPaths} <path> element(s) (not supported yet).`:'';
+    if (!items.length) throw new Error(`No supported SVG shapes found.${skippedNote}`);
     const titleElement=doc.querySelector('title');
     snapState(); state.items=items; state.selected=items.map(item=>item.id); state.comp=titleElement?titleElement.textContent:'Imported SVG'; render();
-    $('syncStatus').textContent=`Imported ${items.length} SVG shape(s).`;
+    $('syncStatus').textContent=`Imported ${items.length} SVG shape(s).${skippedNote}`;
   }
   svg.addEventListener('wheel',event=>{if(event.ctrlKey||event.metaKey||event.altKey){event.preventDefault();zoomBy(event.deltaY<0?1.1:.9);}}, {passive:false});
   window.addEventListener('keydown',event=>{

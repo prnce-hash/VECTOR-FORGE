@@ -1,5 +1,226 @@
 #target aftereffects
 
+if (typeof JSON !== "object" || !JSON) {
+    var JSON = {};
+}
+(function() {
+    var escapable = /[\\\"\x00-\x1f]/g;
+    var meta = {
+        "\b": "\\b",
+        "\t": "\\t",
+        "\n": "\\n",
+        "\f": "\\f",
+        "\r": "\\r",
+        "\"": "\\\"",
+        "\\": "\\\\"
+    };
+
+    function quoteString(value) {
+        return "\"" + String(value).replace(escapable, function(ch) {
+            var mapped = meta[ch];
+            if (typeof mapped === "string") return mapped;
+            var hex = ch.charCodeAt(0).toString(16);
+            while (hex.length < 4) hex = "0" + hex;
+            return "\\u" + hex;
+        }) + "\"";
+    }
+
+    function stringifyValue(value) {
+        var type = typeof value;
+        if (value === null) return "null";
+        if (type === "boolean") return value ? "true" : "false";
+        if (type === "number") return isFinite(value) ? String(value) : "null";
+        if (type === "string") return quoteString(value);
+        if (type === "undefined" || type === "function") return undefined;
+        if (Object.prototype.toString.call(value) === "[object Array]") {
+            var arrParts = [];
+            for (var i = 0; i < value.length; i++) {
+                var item = stringifyValue(value[i]);
+                arrParts.push(item === undefined ? "null" : item);
+            }
+            return "[" + arrParts.join(",") + "]";
+        }
+        var objParts = [];
+        for (var key in value) {
+            if (Object.prototype.hasOwnProperty.call(value, key)) {
+                var prop = stringifyValue(value[key]);
+                if (prop !== undefined) {
+                    objParts.push(quoteString(key) + ":" + prop);
+                }
+            }
+        }
+        return "{" + objParts.join(",") + "}";
+    }
+
+    if (typeof JSON.stringify !== "function") {
+        JSON.stringify = function(value) {
+            return stringifyValue(value);
+        };
+    }
+
+    if (typeof JSON.parse !== "function") {
+        JSON.parse = function(source) {
+            var text = String(source);
+            var index = 0;
+            var length = text.length;
+
+            function fail(message) {
+                throw new Error("JSON.parse: " + message + " at position " + index);
+            }
+
+            function skipWhitespace() {
+                while (index < length) {
+                    var ch = text.charAt(index);
+                    if (ch === " " || ch === "\t" || ch === "\r" || ch === "\n") {
+                        index++;
+                    } else {
+                        break;
+                    }
+                }
+            }
+
+            function parseString() {
+                if (text.charAt(index) !== "\"") fail("expected '\"'");
+                index++;
+                var result = "";
+                while (index < length) {
+                    var ch = text.charAt(index++);
+                    if (ch === "\"") return result;
+                    if (ch === "\\") {
+                        if (index >= length) fail("unterminated escape sequence");
+                        var esc = text.charAt(index++);
+                        if (esc === "\"" || esc === "\\" || esc === "/") result += esc;
+                        else if (esc === "b") result += "\b";
+                        else if (esc === "f") result += "\f";
+                        else if (esc === "n") result += "\n";
+                        else if (esc === "r") result += "\r";
+                        else if (esc === "t") result += "\t";
+                        else if (esc === "u") {
+                            var hex = text.substr(index, 4);
+                            if (hex.length !== 4 || !/^[0-9a-fA-F]{4}$/.test(hex)) {
+                                fail("invalid unicode escape");
+                            }
+                            result += String.fromCharCode(parseInt(hex, 16));
+                            index += 4;
+                        } else {
+                            fail("invalid escape character");
+                        }
+                    } else if (ch.charCodeAt(0) < 0x20) {
+                        fail("unescaped control character");
+                    } else {
+                        result += ch;
+                    }
+                }
+                fail("unterminated string");
+            }
+
+            function parseNumber() {
+                var start = index;
+                if (text.charAt(index) === "-") index++;
+                if (index >= length) fail("invalid number");
+                if (text.charAt(index) === "0") {
+                    index++;
+                } else if (text.charAt(index) >= "1" && text.charAt(index) <= "9") {
+                    while (index < length && text.charAt(index) >= "0" && text.charAt(index) <= "9") index++;
+                } else {
+                    fail("invalid number");
+                }
+                if (index < length && text.charAt(index) === ".") {
+                    index++;
+                    if (index >= length || text.charAt(index) < "0" || text.charAt(index) > "9") fail("invalid fraction");
+                    while (index < length && text.charAt(index) >= "0" && text.charAt(index) <= "9") index++;
+                }
+                if (index < length && (text.charAt(index) === "e" || text.charAt(index) === "E")) {
+                    index++;
+                    if (index < length && (text.charAt(index) === "+" || text.charAt(index) === "-")) index++;
+                    if (index >= length || text.charAt(index) < "0" || text.charAt(index) > "9") fail("invalid exponent");
+                    while (index < length && text.charAt(index) >= "0" && text.charAt(index) <= "9") index++;
+                }
+                var num = Number(text.substring(start, index));
+                if (!isFinite(num)) fail("number out of range");
+                return num;
+            }
+
+            function parseArray() {
+                index++;
+                var result = [];
+                skipWhitespace();
+                if (index < length && text.charAt(index) === "]") {
+                    index++;
+                    return result;
+                }
+                while (index < length) {
+                    result.push(parseValue());
+                    skipWhitespace();
+                    var ch = text.charAt(index);
+                    if (ch === "]") {
+                        index++;
+                        return result;
+                    }
+                    if (ch !== ",") fail("expected ',' or ']'");
+                    index++;
+                    skipWhitespace();
+                }
+                fail("unterminated array");
+            }
+
+            function parseObject() {
+                index++;
+                var result = {};
+                skipWhitespace();
+                if (index < length && text.charAt(index) === "}") {
+                    index++;
+                    return result;
+                }
+                while (index < length) {
+                    skipWhitespace();
+                    var key = parseString();
+                    skipWhitespace();
+                    if (text.charAt(index) !== ":") fail("expected ':'");
+                    index++;
+                    result[key] = parseValue();
+                    skipWhitespace();
+                    var ch = text.charAt(index);
+                    if (ch === "}") {
+                        index++;
+                        return result;
+                    }
+                    if (ch !== ",") fail("expected ',' or '}'");
+                    index++;
+                }
+                fail("unterminated object");
+            }
+
+            function parseLiteral(word, value) {
+                if (text.substr(index, word.length) === word) {
+                    index += word.length;
+                    return value;
+                }
+                fail("unexpected token");
+            }
+
+            function parseValue() {
+                skipWhitespace();
+                if (index >= length) fail("unexpected end of input");
+                var ch = text.charAt(index);
+                if (ch === "{") return parseObject();
+                if (ch === "[") return parseArray();
+                if (ch === "\"") return parseString();
+                if (ch === "t") return parseLiteral("true", true);
+                if (ch === "f") return parseLiteral("false", false);
+                if (ch === "n") return parseLiteral("null", null);
+                if (ch === "-" || (ch >= "0" && ch <= "9")) return parseNumber();
+                fail("unexpected character '" + ch + "'");
+            }
+
+            var value = parseValue();
+            skipWhitespace();
+            if (index < length) fail("unexpected trailing content");
+            return value;
+        };
+    }
+})();
+
 function VF_getCompInfo() {
     var comp = app.project ? app.project.activeItem : null;
     if (!(comp instanceof CompItem)) return '{"error":"Select an active composition in After Effects first."}';
@@ -91,9 +312,9 @@ function VF_collectPaths(group, layer, comp, items, warnings) {
             for (var n = 0; n < shape.vertices.length; n++) {
                 points.push({
                     x: shape.vertices[n][0] + position[0],
-                    y: comp.height - shape.vertices[n][1] - position[1],
-                    inX: shape.inTangents[n][0], inY: -shape.inTangents[n][1],
-                    outX: shape.outTangents[n][0], outY: -shape.outTangents[n][1]
+                    y: shape.vertices[n][1] + position[1],
+                    inX: shape.inTangents[n][0], inY: shape.inTangents[n][1],
+                    outX: shape.outTangents[n][0], outY: shape.outTangents[n][1]
                 });
             }
             items.push({ id: "import-" + layer.index + "-" + items.length, name: layer.name,
@@ -130,7 +351,7 @@ function VF_addItemsToLayer(layer, items, comp, options, warnings) {
             var dx = Number(point.x) - centerX, dy = Number(point.y) - centerY;
             var canvasX = centerX + dx * cosine - dy * sine;
             var canvasY = centerY + dx * sine + dy * cosine;
-            shape.vertices.push([canvasX - comp.width / 2, comp.height / 2 - canvasY]);
+            shape.vertices.push([canvasX - comp.width / 2, canvasY - comp.height / 2]);
             shape.inTangents.push(VF_rotateTangent(point.inX, point.inY, cosine, sine));
             shape.outTangents.push(VF_rotateTangent(point.outX, point.outY, cosine, sine));
         }
@@ -166,7 +387,7 @@ function VF_bounds(points) {
 
 function VF_rotateTangent(x, y, cosine, sine) {
     var tx = Number(x) || 0, ty = Number(y) || 0;
-    return [tx * cosine - ty * sine, -(tx * sine + ty * cosine)];
+    return [tx * cosine - ty * sine, tx * sine + ty * cosine];
 }
 
 function VF_hexColor(hex) {
@@ -542,8 +763,8 @@ function VF_alignSelected(payload) {
                 throw new Error("Centering supports unparented 2D layers only: " + selected[i].name + ".");
             }
             var position = selected[i].property("ADBE Transform Group").property("ADBE Position");
-            if (!position || position.numKeys > 0 || position.dimensionsSeparated) {
-                throw new Error("Centering cannot change animated or separated position dimensions: " + selected[i].name + ".");
+            if (!position || position.numKeys > 0 || position.dimensionsSeparated || position.expressionEnabled) {
+                throw new Error("Centering cannot change animated, expression-driven, or separated position dimensions: " + selected[i].name + ".");
             }
             var current = position.value;
             if (!current || current.length < 2) throw new Error("Could not read position for " + selected[i].name + ".");
@@ -579,10 +800,12 @@ function VF_setLayerTransform(payload) {
             if (!VF_isArray(data.position) || data.position.length !== 2) throw new Error("Position must contain x and y values.");
             VF_requireStaticProperty(position, "Position");
             if (position.dimensionsSeparated) throw new Error("Position dimensions are separated; combine them before editing.");
+            var oldPosition = position.value;
             positionValue = [
                 VF_number(data.position[0], "Position x", -50000, 50000, false),
                 VF_number(data.position[1], "Position y", -50000, 50000, false)
             ];
+            if (oldPosition && oldPosition.length > 2) positionValue.push(oldPosition[2]);
             changes.push({ property: position, value: positionValue });
         }
         if (data.scale !== undefined) {

@@ -1,7 +1,7 @@
 (function (root, factory) {
   const geometry = factory();
   if (typeof module === 'object' && module.exports) module.exports = geometry;
-  else root.VectorForgeGeometry = geometry;
+  if (root) root.VectorForgeGeometry = geometry;
 })(this, function () {
   'use strict';
 
@@ -16,14 +16,14 @@
     if (!r) return [emptyPoint(left, top), emptyPoint(left + w, top), emptyPoint(left + w, top + h), emptyPoint(left, top + h)];
     const k = .5522847498;
     return [
-      { x: left + r, y: top, inX: -r * k, inY: 0, outX: r * k, outY: 0 },
-      { x: left + w - r, y: top, inX: -r * k, inY: 0, outX: 0, outY: r * k },
-      { x: left + w, y: top + r, inX: -r * k, inY: 0, outX: 0, outY: r * k },
-      { x: left + w, y: top + h - r, inX: 0, inY: -r * k, outX: -r * k, outY: 0 },
-      { x: left + w - r, y: top + h, inX: 0, inY: -r * k, outX: -r * k, outY: 0 },
-      { x: left + r, y: top + h, inX: r * k, inY: 0, outX: 0, outY: -r * k },
-      { x: left, y: top + h - r, inX: r * k, inY: 0, outX: 0, outY: -r * k },
-      { x: left, y: top + r, inX: 0, inY: r * k, outX: r * k, outY: 0 }
+      { x: left + r, y: top, inX: -r * k, inY: 0, outX: 0, outY: 0 },
+      { x: left + w - r, y: top, inX: 0, inY: 0, outX: r * k, outY: 0 },
+      { x: left + w, y: top + r, inX: 0, inY: -r * k, outX: 0, outY: 0 },
+      { x: left + w, y: top + h - r, inX: 0, inY: 0, outX: 0, outY: r * k },
+      { x: left + w - r, y: top + h, inX: r * k, inY: 0, outX: 0, outY: 0 },
+      { x: left + r, y: top + h, inX: 0, inY: 0, outX: -r * k, outY: 0 },
+      { x: left, y: top + h - r, inX: 0, inY: r * k, outX: 0, outY: 0 },
+      { x: left, y: top + r, inX: 0, inY: 0, outX: 0, outY: -r * k }
     ];
   }
 
